@@ -1,1 +1,33 @@
+# Freebuff Desktop project data
 .freebuff/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Python artifacts (Scripts/, Demos/, ...)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local cluster access files
+*.kubeconfig
+kubeconfig
+
+# Logs and temp files
+*.log
+*.tmp
+*.bak
+*~
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
