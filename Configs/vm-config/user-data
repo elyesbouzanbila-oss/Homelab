@@ -1,0 +1,18 @@
+#cloud-config
+users:
+  - name: chief
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFR3vU0Eh4VqMQlfXFGWIAhEkK9C0gfp/f7Z6rxa1f5H homelab #this is just a public key so no harm is done by commiting it to a public repo
+ssh_pwauth: false
+package_update: true
+packages:
+  - qemu-guest-agent
+  - curl
+  - git
+  - vim
+  - htop
+runcmd:
+  - systemctl enable --now qemu-guest-agent
