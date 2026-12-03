@@ -61,7 +61,7 @@ With 3 VMs × 2 vCPU on a 4–6 core CPU, you are overcommitting CPU slightly. T
 | Name | IP | Notes |
 |---|---|---|
 | Router | 192.168.1.1 | |
-| Debian host (`br0`) | 192.168.1.100 | Cockpit :9090, Vault :8200. Reserve this in your router's DHCP settings |
+| Debian host (`br0`) | 192.168.1.124 | Cockpit :9090, Vault :8200. Reserve this in your router's DHCP settings |
 | `vm-control` | 192.168.1.101 | k3s server |
 | `vm-worker-1` | 192.168.1.102 | k3s agent |
 | `vm-worker-2` | 192.168.1.103 | k3s agent |
@@ -169,7 +169,7 @@ iface br0 inet dhcp
     bridge_maxwait 0
 ```
 
-This uses DHCP on the bridge. In your router, **reserve 192.168.1.100 for the host's MAC address** so the host always gets the same IP. (If your router can't do reservations, switch to `iface br0 inet static` with `address`, `netmask`, `gateway`, and set DNS in `/etc/resolv.conf`.)
+This uses DHCP on the bridge. In your router, **reserve 192.168.1.124 for the host's MAC address** so the host always gets the same IP. (If your router can't do reservations, switch to `iface br0 inet static` with `address`, `netmask`, `gateway`, and set DNS in `/etc/resolv.conf`.)
 
 **2.4 Apply**
 
@@ -219,7 +219,7 @@ sudo systemctl status libvirtd --no-pager | head -5
 sudo apt install -y cockpit cockpit-machines
 ```
 
-Open `https://192.168.1.100:9090` from your laptop (accept the self-signed certificate warning) and log in with your Debian user. You'll see CPU/RAM/disk graphs, a terminal, and a **Virtual machines** page. Cockpit may warn that networking isn't managed by NetworkManager. That's expected because you used `/etc/network/interfaces`.
+Open `https://192.168.1.124:9090` from your laptop (accept the self-signed certificate warning) and log in with your Debian user. You'll see CPU/RAM/disk graphs, a terminal, and a **Virtual machines** page. Cockpit may warn that networking isn't managed by NetworkManager. That's expected because you used `/etc/network/interfaces`.
 
 > Cockpit is for convenience. Everything it does is also available with `virsh`, and the guide uses `virsh` for repeatability.
 
@@ -379,7 +379,7 @@ Take a snapshot of all three VMs after a clean OS boot (`clean-os`) and again af
 
 You can do this now or when you reach Tier 2. Vault runs as a normal systemd service on the Debian host, **not in Docker**. Docker on the same host as libvirt bridges is a known source of trouble: Docker's firewall rules can cut off bridged VMs from the network. Running Vault natively avoids that.
 
-The install steps are in the Tier 2 guide (Phase 1). The host's IP, `192.168.1.100`, is the Vault address used throughout.
+The install steps are in the Tier 2 guide (Phase 1). The host's IP, `192.168.1.124`, is the Vault address used throughout.
 
 ---
 
@@ -477,7 +477,7 @@ journalctl -u libvirtd --no-pager | tail -50
 ## 7. How this feeds the other tiers
 
 - **Tier 1:** the cluster lives on the three VMs. Skip the VM provisioning phase there; start at "Bootstrap k3s".
-- **Tier 2:** Vault runs on the host at `192.168.1.100:8200`.
+- **Tier 2:** Vault runs on the host at `192.168.1.124:8200`.
 - **Tier 3:** watch memory closely; Linkerd + Prometheus + Flagger are the heaviest additions.
 
 ---

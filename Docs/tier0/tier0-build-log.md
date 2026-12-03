@@ -16,8 +16,8 @@ Last updated: 2026-12-03
 | Host user | `chief` |
 | Network manager | `ifupdown` (`/etc/network/interfaces`) |
 | Physical NIC | `enp3s0` (MAC `4c:ed:fb:c2:e1:aa`) |
-| Bridge | `br0` (MAC `2a:72:13:10:55:37`) |
-| Host IP (via DHCP on `br0`) | `192.168.1.227` (router reservation: see "Open items") |
+| Bridge | `br0` (MAC now pinned to NIC MAC `4c:ed:fb:c2:e1:aa` via `bridge_hw`; original random MAC was `2a:72:13:10:55:37`) |
+| Host IP (via DHCP on `br0`) | `192.168.1.124` (after pinning br0 MAC to the NIC MAC; router reservation still pending) |
 | Workstation | Laptop, Windows 11 + WSL2 (Ryzen 9 HX, 16 GB) |
 
 Planned VMs (Ubuntu 24.04 cloud image, 2 vCPU, 4 GB RAM, 30 GB thin disk each):
@@ -45,7 +45,8 @@ Planned VMs (Ubuntu 24.04 cloud image, 2 vCPU, 4 GB RAM, 30 GB thin disk each):
 - [x] Cockpit packages installed (cockpit 337, cockpit-machines 332); reachability on :9090 not yet verified
 - [x] Base packages installed (curl, git, htop, vim, bat; wget already present)
 - [x] Hostname set to `homelab-host`
-- [ ] Router DHCP reservation for the host
+- [ ] Router DHCP reservation for the host (MAC now pinned, so reservation can target `4c:ed:fb:c2:e1:aa`)
+- [x] `br0` MAC pinned to the NIC MAC (`bridge_hw 4c:ed:fb:c2:e1:aa`) so DHCP consistently assigns `192.168.1.124`
 - [x] Ubuntu cloud image downloaded (`noble-base.img`, 593 MB)
 - [ ] `vm-control` created and reachable by SSH (created/running; SSH failed on first boot — see 3.7)
 - [x] First snapshot (`clean-os`) on all three VMs (shutoff state)
@@ -112,6 +113,7 @@ iface enp3s0 inet manual
 auto br0
 iface br0 inet dhcp
     bridge_ports enp3s0
+    bridge_hw 4c:ed:fb:c2:e1:aa
     bridge_stp off
     bridge_fd 0
     bridge_maxwait 0
@@ -124,7 +126,7 @@ Applied with `sudo reboot`. After the reboot, `enp3s0` showed `master br0` and `
 **Surprise 2: `brctl` wasn't installed** (the earlier `apt install bridge-utils` had failed because sudo wasn't set up yet). The bridge worked anyway, because current `ifupdown` configures bridges with `iproute2`. Use `bridge link` instead of `brctl show`.
 
 **Lessons:**
-- Reserve the DHCP address for the MAC that `br0` actually uses (`ip link show br0`), or pin the bridge to the NIC's MAC by adding `bridge_hw 4c:ed:fb:c2:e1:aa` under `bridge_ports`.
+- Reserve the DHCP address for the MAC that `br0` actually uses (`ip link show br0`), or pin the bridge to the NIC's MAC by adding `bridge_hw 4c:ed:fb:c2:e1:aa` under `bridge_ports`. **Applied:** `bridge_hw 4c:ed:fb:c2:e1:aa` added so DHCP assigns `.124` consistently; router reservation still pending.
 - Always keep a backup and a monitor connected when changing network config. Recovery: `sudo cp /etc/network/interfaces.bak /etc/network/interfaces && sudo reboot`.
 
 Checks:
@@ -143,7 +145,7 @@ ping -c 3 1.1.1.1
 - `systemd-detect-virt` printed `none`, so this is real hardware, not a VM.
 - The i5-8400 does support VT-x, so the cause had to be the BIOS.
 
-**Fix:** BIOS (press `Del`) → `F7` for Advanced Mode → Advanced → CPU Configuration → **Intel (VMX) Virtualization Technology = Enabled** → `F10` to save.
+**Fix:** BIOS (press `F2`) → `F7` for Advanced Mode → Advanced → CPU Configuration → **Intel (VMX) Virtualization Technology = Enabled** → `F10` to save.
 
 **Result:** the flag count is now 12 (6 cores × 2 threads) and `kvm-ok` says "KVM acceleration can be used".
 
@@ -208,7 +210,19 @@ sudo virt-install --connect qemu:///system --name vm-control --memory 4096 --vcp
 - `user-data` uses `name: chief` with the laptop's SSH public key and installs qemu-guest-agent, curl, git, vim, htop.
 - Static IPs: `.101` (control), `.102` (worker-1), `.103` (worker-2); gateway `.1`.
 - Autostart enabled on all three VMs.
-- `clean-os` snapshot taken on all three in **shutoff** state (first attempt on `vm-control` was taken while running and was deleted/recreated shutoff).
+- `clean-os` snapshot taken on all three in **shutoff** state (first attempt on `vm-control` was taken while running and was deleted/recreated shutoff):
+
+```bash
+for vm in vm-control vm-worker-1 vm-worker-2; do virsh shutdown "$vm"; done
+# wait until all report "shut off"
+for vm in vm-control vm-worker-1 vm-worker-2; do
+  virsh snapshot-delete "$vm" clean-os 2>/dev/null || true
+  virsh snapshot-create-as "$vm" --name clean-os --description "Fresh cloud-init boot"
+done
+for vm in vm-control vm-worker-1 vm-worker-2; do virsh start "$vm"; done
+```
+
+- Full reproducible sequence (download -> disks -> VMs -> autostart -> snapshot -> start) is stored in `Scripts/create-vms.sh`.
 
 **Verification:**
 - `vm-worker-1` (`.102`) and `vm-worker-2` (`.103`): SSH login works, `hostname` correct, ~3.8 GB RAM, ~28 GB disk.
@@ -267,11 +281,11 @@ journalctl -u libvirtd --no-pager | tail -50
 
 - Router reservation not done yet. Confirm the MAC that `br0` uses survives a reboot.
 - Confirm the three VM IPs (`.101` to `.103`) are outside the DHCP pool.
-- Tier 2's guide uses `192.168.1.100` for the Vault address. Update it to the final host IP.
+- Host IP finalized as `192.168.1.124` (MAC pinned); IP plan updated across `Setup/` guides and `AGENTS.md`.
 - Cockpit reachability on `https://<host-ip>:9090` not yet verified from the laptop.
 - `vm-control` SSH failed on first boot with `Permission denied (publickey)` even though `.102`/`.103` work with the same `user-data` key. Rebuilt via snapshot; not re-tested after rebuild — verify before Tier 1.
-- Host `ip route` now reports src `192.168.1.124` (earlier build recorded `.227`). Confirm current `br0` address before reserving in the router.
-- cloud-init files now stored in `Configs/vm-config/` in the repo working tree; not yet committed (rule 7 — needs explicit request).
+- Host `ip route` now reports src `192.168.1.124` (earlier build recorded `.227`). `br0` MAC pinned to the NIC MAC (`bridge_hw 4c:ed:fb:c2:e1:aa`) so DHCP consistently assigns `.124`; reboot/re-verify, then reserve that IP/MAC in the router.
+- cloud-init files now stored in `Configs/vm-config/`; full VM bootstrap sequence in `Scripts/create-vms.sh`. Neither committed yet (rule 7 — needs explicit request).
 
 ---
 
@@ -289,6 +303,7 @@ Add one entry per problem: what happened, why, and how I fixed it.
 | 2026-12-03 | `sudo: unable to resolve host homelab-host` | Hostname changed but `/etc/hosts` still maps the old name | Fixed with `sudo sed -i 's/^127\.0\.1\.1.*/127.0.1.1\thomelab-host/' /etc/hosts` |
 | 2026-12-03 | `vm-control` SSH `Permission denied (publickey)` | First boot: cloud-init user-data not applied (or stale instance-id) before SSH attempt; `.102`/`.103` with identical `user-data` work | Rebuilt disk + snapshot; re-test SSH after rebuild before Tier 1 |
 | 2026-12-03 | `clean-os` snapshot created while VM running | Ran `snapshot-create-as` before `shutdown` finished | Deleted and recreated in shutoff state; always shut down first |
+| 2026-12-03 | Host IP drifted `.124` → `.227` after bridging | `br0` got a random MAC, so router treated it as a new device | Added `bridge_hw 4c:ed:fb:c2:e1:aa` under `bridge_ports enp3s0` to pin `br0` to the NIC MAC; reboot and re-verify, then reserve in router |
 
 ---
 

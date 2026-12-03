@@ -16,7 +16,7 @@ A HashiCorp Vault instance running on the Debian host (outside the cluster), int
 ### Architecture
 
 ```
-Debian host (192.168.1.100): Vault (KV v2, policies, auth backends, audit log)
+Debian host (192.168.1.124): Vault (KV v2, policies, auth backends, audit log)
      ▲
      │ HTTP in this lab (use TLS in production) / Kubernetes auth
      │
@@ -93,7 +93,7 @@ listener "tcp" {
   tls_disable = true
 }
 
-api_addr = "http://192.168.1.100:8200"
+api_addr = "http://192.168.1.124:8200"
 EOF
 
 sudo systemctl enable --now vault
@@ -106,7 +106,7 @@ sudo systemctl status vault --no-pager | head -5
 
 ```bash
 # On laptop
-export VAULT_ADDR=http://192.168.1.100:8200
+export VAULT_ADDR=http://192.168.1.124:8200
 vault status                       # shows Initialized: false, Sealed: true
 
 vault operator init -key-shares=1 -key-threshold=1
@@ -248,7 +248,7 @@ metadata:
 spec:
   provider:
     vault:
-      server: "http://192.168.1.100:8200"
+      server: "http://192.168.1.124:8200"
       path: "secret"
       version: "v2"
       auth:
@@ -430,7 +430,7 @@ homelab-gitops/
 
 | Problem | Solution |
 |---|---|
-| ESO can't connect to Vault | Check network: can the pod reach `192.168.1.100:8200`? Check firewall |
+| ESO can't connect to Vault | Check network: can the pod reach `192.168.1.124:8200`? Check firewall |
 | ExternalSecret errors after Vault or VM restart | Vault is sealed; run `vault operator unseal` |
 | ExternalSecret shows "SecretSyncError" | `kubectl describe externalsecret <name>`; usually auth or path issue |
 | SecretStore not Valid / `permission denied` on login | Role's bound service account name/namespace must match `serviceAccountRef` and the store's namespace |
@@ -487,7 +487,7 @@ If you want to go further, manage Vault configuration (engines, policies, auth r
 
 ```hcl
 provider "vault" {
-  address = "http://192.168.1.100:8200"
+  address = "http://192.168.1.124:8200"
   # Pass the token via the VAULT_TOKEN environment variable, not a committed .tfvars file
 }
 

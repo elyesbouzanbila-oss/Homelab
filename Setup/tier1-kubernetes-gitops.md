@@ -73,7 +73,7 @@ chmod +x argocd && sudo mv argocd /usr/local/bin/
 - Note each VM's IP. Example IPs used throughout this guide:
 
 ```
-host        192.168.1.100   (Debian host: Cockpit, Vault)
+host        192.168.1.124   (Debian host: Cockpit, Vault)
 vm-control  192.168.1.101
 vm-worker-1 192.168.1.102
 vm-worker-2 192.168.1.103

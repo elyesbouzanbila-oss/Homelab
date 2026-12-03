@@ -37,7 +37,7 @@ and automation), `Stacks/` (Kubernetes/Helm/ArgoCD manifests), `Docs/`
    Docker's firewall rules break the libvirt bridge. Vault runs as a native
    systemd service.
 4. **Do not change the documented topology without asking:** IP plan
-   (host `.100`, `vm-control` `.101`, `vm-worker-1` `.102`, `vm-worker-2`
+   (host `.124`, `vm-control` `.101`, `vm-worker-1` `.102`, `vm-worker-2`
    `.103`), ports (Cockpit `:9090`, Vault `:8200`, k3s `:6443`), k3s with
    Traefik ingress, and GitHub as the Git host.
 5. **Do not rewrite the `Setup/` tier guides unless asked.** They are the
