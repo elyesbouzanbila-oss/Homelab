@@ -5,9 +5,9 @@ resources:
   - ../../base
 replicas:
   - name: api
-    count: 2
+    count: 3
   - name: web
-    count: 2
+    count: 3
 patches:
   - target:
       kind: Ingress
