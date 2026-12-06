@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: homelab-root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/elyesbouzanbila-oss/Homelab.git
+    targetRevision: master
+    path: argocd
+    directory:
+      # Select child Applications only; test-app.yaml is stale (see build log).
+      include: "test-app-*.yaml"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
