@@ -5,7 +5,7 @@ shape as the Tier 0 log: environment, status, then the work in order, with the
 mistakes kept in instead of cleaned up. Screenshots live in
 `Docs/pictures/tier1/`.
 
-Last updated: 2026-12-04
+Last updated: 2026-12-05
 
 ---
 
@@ -51,7 +51,7 @@ Cluster layout (unchanged from the guide):
 - [x] GitOps loop proven: edit replicas in Git → push → ArgoCD syncs → pods change
 - [x] Read-only ServiceAccount + RBAC proof (`kubectl auth can-i` yes/no)
 - [x] Tailscale installed on the host (optional Tier 0 item)
-- [ ] Delete `argocd-initial-admin-secret` after the password change
+- [x] `argocd-initial-admin-secret` deleted after the password change
 - [ ] Bootstrap script (`make bootstrap`) / App of Apps — not started
 - [ ] `Scripts/` and `Configs/` still largely unpopulated
 
@@ -109,7 +109,7 @@ On `vm-control` only:
 curl -sfL https://get.k3s.io | sh -
 ```
 
-That installs k3s as a systemd unit and drops `kubectl`, `crictl` and `ctr`
+That installed k3s as a systemd unit and dropped `kubectl`, `crictl` and `ctr`
 symlinks in `/usr/local/bin`.
 
 ```bash
@@ -119,9 +119,9 @@ sudo k3s kubectl get nodes
 # vm-control   Ready    control-plane   26s   v1.37.3+k3s1
 ```
 
-Startup log had a burst of `Unhandled Error` / 503 lines for
-`v1beta1.metrics.k8s.io` ("loading OpenAPI spec … service unavailable"). That is
-metrics-server not being ready yet; it clears on its own and is not an
+The startup log had a burst of `Unhandled Error` / 503 lines for
+`v1beta1.metrics.k8s.io` ("loading OpenAPI spec … service unavailable"). That was
+metrics-server not being ready yet; it cleared on its own and was not an
 installation problem.
 
 ![k3s server install and verification](<../pictures/tier1/k3s install & config/install/install-and-verification.png>)
@@ -165,7 +165,7 @@ vm-worker-2   Ready    <none>          2m21s  v1.37.3+k3s1   192.168.1.103
 
 **Details worth keeping:** the join command replaced the SSH session's
 connection — both workers printed `Connection to 192.168.1.1xx closed by remote
-host` right after `[INFO] systemd: Starting k3s-agent`. That's the k3s installer
+host` right after `[INFO] systemd: Starting k3s-agent`. That was the k3s installer
 restarting networking; the agent came up fine and the node showed `Ready`
 seconds later.
 
@@ -241,9 +241,9 @@ That's just the non-root user not being able to read the admin kubeconfig. The
 port-forward belongs on the laptop, where `KUBECONFIG` is already set — no
 `sudo` needed.
 
-Password changed in the UI right after the first login (screenshot below), so
-the initial secret is no longer the way in. Deleting
-`argocd-initial-admin-secret` is still on the list.
+Password changed in the UI right after the first login (screenshot below),
+so the initial secret is no longer the way in. `argocd-initial-admin-secret`
+has since been deleted.
 
 ![port-forward to the ArgoCD server](<../pictures/tier1/argocd deployment/portforward.png>)
 
@@ -251,7 +251,7 @@ the initial secret is no longer the way in. Deleting
 
 ![admin password changed](<../pictures/tier1/argocd deployment/updated-the-password.png>)
 
-### 3.7 Build and push the app images (CI)
+### 3.7 Build and push the test-app images (CI)
 
 Deploying `Demos/test-app` needed images that the cluster could pull, so
 `.github/workflows/build-test-app.yml` builds both services with
@@ -312,9 +312,9 @@ creating them by hand — ArgoCD creates the namespace as part of the sync.
 
 ![development and production namespaces](<../pictures/tier1/Namespaces/Creating-dev-prod.png>)
 
-The app in both environments:
+The test-app in both environments:
 
-![ArgoCD application tree](<../pictures/tier1/argocd deployment/app-deplyoment/app.png>)
+![ArgoCD Application tree](<../pictures/tier1/argocd deployment/app-deplyoment/app.png>)
 
 ![pods landed on the workers](<../pictures/tier1/argocd deployment/app-deplyoment/app-pods-landed.png>)
 
@@ -411,14 +411,14 @@ sudo journalctl -u k3s-agent --no-pager | tail -50    # agent
   `REMOTE HOST IDENTIFICATION HAS CHANGED` for an old ECDSA entry. Expected
   after a rebuild, but the old key in `known_hosts` should be removed
   deliberately rather than bypassed with `StrictHostKeyChecking=no`.
-- `argocd-initial-admin-secret` still exists; delete it now the password is set.
-- Images are pinned to `:1.0.0` in the base manifests. A code change alone
-  won't redeploy anything — the tag has to be bumped in Git too, otherwise CI
-  pushes a new image that no Deployment references.
-- No bootstrap script or App of Apps yet, so rebuilding the cluster is still a
-  manual sequence of commands from this log.
-- No monitoring: no Prometheus, no Grafana, no alerts. `kubectl top` only works
-  because metrics-server came with k3s.
+- **Images pinned by hand.** They are pinned to `:1.0.0` in the base
+  manifests. A code change alone won't redeploy anything — the tag has to be
+  bumped in Git too, otherwise CI pushes a new image that no Deployment
+  references.
+- **No bootstrap path.** There is no bootstrap script or App of Apps yet, so
+  rebuilding the cluster is still a manual sequence of commands from this log.
+- **No monitoring.** No Prometheus, no Grafana, no alerts. `kubectl top` only
+  works because metrics-server came with k3s.
 
 ---
 
