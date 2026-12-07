@@ -4,3 +4,7 @@ resources:
   - api.yaml
   - web.yaml
   - ingress.yaml
+  - eso-serviceaccount.yaml
+  - vault-ca.yaml
+  - secretstore.yaml
+  - externalsecret.yaml

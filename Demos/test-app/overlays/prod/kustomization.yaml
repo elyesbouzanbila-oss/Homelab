@@ -5,9 +5,9 @@ resources:
   - ../../base
 replicas:
   - name: api
-    count: 3
+    count: 2
   - name: web
-    count: 3
+    count: 2
 patches:
   - target:
       kind: Ingress
@@ -16,3 +16,17 @@ patches:
       - op: replace
         path: /spec/rules/0/host
         value: prod.test-app.local
+  - target:
+      kind: SecretStore
+      name: vault
+    patch: |-
+      - op: replace
+        path: /spec/provider/vault/auth/kubernetes/role
+        value: test-app-prod
+  - target:
+      kind: ExternalSecret
+      name: test-app-db
+    patch: |-
+      - op: replace
+        path: /spec/dataFrom/0/extract/key
+        value: test-app/prod/db
