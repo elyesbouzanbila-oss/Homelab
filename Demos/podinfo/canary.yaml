@@ -1,0 +1,38 @@
+# Canary definition for the podinfo demo. Values match the manual Phase 5 setup.
+# No Service in this directory: Flagger owns podinfo, podinfo-primary and
+# podinfo-canary, so committing one would fight the controller.
+apiVersion: flagger.app/v1beta1
+kind: Canary
+metadata:
+  name: podinfo
+  namespace: demo
+spec:
+  provider: linkerd
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: podinfo
+  progressDeadlineSeconds: 120
+  service:
+    port: 9898
+  analysis:
+    interval: 30s          # how often a step runs
+    threshold: 5           # failed checks before rollback
+    stepWeight: 10         # +10% traffic per step
+    maxWeight: 50          # after reaching 50%, promote
+    metrics:
+      - name: request-success-rate
+        thresholdRange:
+          min: 99          # percent of non-5xx responses
+        interval: 1m
+      - name: request-duration
+        thresholdRange:
+          max: 500         # milliseconds
+        interval: 1m
+    webhooks:              # NOTE: webhooks live under spec.analysis
+      - name: load-test
+        type: rollout
+        url: http://flagger-loadtester.demo/
+        timeout: 5s
+        metadata:
+          cmd: "hey -z 2m -q 10 -c 2 http://podinfo-canary.demo:9898/"

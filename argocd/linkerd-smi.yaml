@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: linkerd-smi
+  namespace: argocd
+  annotations:
+    # Flagger's linkerd provider drives SMI TrafficSplits, so this goes first.
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: default
+  source:
+    repoURL: https://linkerd.github.io/linkerd-smi
+    chart: linkerd-smi
+    # Range so ArgoCD picks a current release. After the first sync, pin it to the
+    # exact version it resolved (argocd app get linkerd-smi).
+    targetRevision: 1.*
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: linkerd-smi
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+    retry:
+      limit: 5
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}

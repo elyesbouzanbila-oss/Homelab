@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: flagger-loadtester
+  namespace: argocd
+  annotations:
+    # The Canary's load-test webhook calls http://flagger-loadtester.demo/, which is
+    # the release name below — keep the Application name and namespace unchanged.
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: https://flagger.app
+    chart: loadtester
+    # Range so ArgoCD picks a current release. After the first sync, pin it to the
+    # exact version it resolved (argocd app get flagger-loadtester).
+    targetRevision: 0.*
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true]
+    retry:
+      limit: 5
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}

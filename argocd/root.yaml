@@ -10,8 +10,10 @@ spec:
     targetRevision: master
     path: argocd
     directory:
-      # Select child Applications only; test-app.yaml is stale (see build log).
-      include: "test-app-*.yaml"
+      # Every child Application here. test-app.yaml is stale (see Tier 1 build log),
+      # and the root is applied by hand, so it does not manage itself.
+      include: "*.yaml"
+      exclude: "{test-app,root}.yaml"
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd

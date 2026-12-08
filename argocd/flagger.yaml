@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: flagger
+  namespace: argocd
+  annotations:
+    # Install the Canary CRD before Demos/podinfo syncs (wave 1).
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: default
+  source:
+    repoURL: https://flagger.app
+    chart: flagger
+    # Range so ArgoCD picks a current 1.x chart. After the first sync, pin it to the
+    # exact version it resolved (argocd app get flagger).
+    targetRevision: 1.*
+    helm:
+      values: |
+        meshProvider: linkerd
+        metricsServer: http://prometheus.linkerd-viz:9090
+        # Lets Flagger query Linkerd's Prometheus (required on Linkerd 2.12+).
+        linkerdAuthPolicy:
+          create: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: flagger-system
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+    retry:
+      limit: 5
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}

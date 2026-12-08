@@ -1,0 +1,31 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: podinfo
+  namespace: argocd
+  annotations:
+    # Needs the Canary CRD from the flagger Application (wave -1) to exist first.
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/elyesbouzanbila-oss/Homelab.git
+    targetRevision: master
+    path: Demos/podinfo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo
+  # Flagger scales the podinfo Deployment to 0 after creating podinfo-primary.
+  # Without this ArgoCD sees drift and scales it back, and the two fight.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: podinfo
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [RespectIgnoreDifferences=true, CreateNamespace=true]
+    retry:
+      limit: 5
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}

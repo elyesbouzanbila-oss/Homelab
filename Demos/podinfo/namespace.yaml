@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo
+  annotations:
+    # Canary demo lives in the mesh; Flagger's load tester needs the sidecar too.
+    linkerd.io/inject: enabled
