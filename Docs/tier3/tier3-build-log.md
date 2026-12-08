@@ -67,7 +67,8 @@ Resource headroom, measured after the control plane and viz were running:
 - [x] Canary triggered from Git: ArgoCD's `selfHeal` reverted the broken demo tag, Flagger ran a full analysis and promoted (3.12)
 - [x] Phase 8 bonus: `split` namespace, two podinfo versions behind one parent Service, 90/10 then 50/50 over `HTTPRoute`
 - [x] Phase 8 A/B: the `x-version` header route verified 10/0 vs 0/10 (3.13)
-- [ ] Phase 7/8 follow-ups in Git: `Demos/split/` (namespace + A/B route), `argocd/split.yaml`, the version pins and the dev-overlay namespace manifest are written but **not committed yet**
+- [x] Phase 7/8 follow-ups committed (`42adbcb`): `Demos/split/` (namespace + A/B route, weighted route kept as a commented reference), `argocd/split.yaml`, the version pins, and the dev-overlay namespace manifest
+- [ ] Push `master` (`42adbcb`) so `homelab-root` creates the `split` Application, then verify its first sync adopts the hand-applied resources
 
 ---
 
