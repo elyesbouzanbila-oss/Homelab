@@ -11,9 +11,8 @@ spec:
   source:
     repoURL: https://flagger.app
     chart: flagger
-    # Range so ArgoCD picks a current 1.x chart. After the first sync, pin it to the
-    # exact version it resolved (argocd app get flagger).
-    targetRevision: 1.*
+    # Pinned to the version the first ArgoCD sync resolved (was: range 1.*).
+    targetRevision: 1.45.0
     helm:
       values: |
         meshProvider: linkerd

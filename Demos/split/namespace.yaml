@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: split
+  annotations:
+    # The HTTPRoute is applied by the client-side (caller's) proxy, so callers
+    # must be meshed. Creating the namespace with the annotation baked in means
+    # pods started later are meshed even if ArgoCD created the namespace.
+    linkerd.io/inject: enabled

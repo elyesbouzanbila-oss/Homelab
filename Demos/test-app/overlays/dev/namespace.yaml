@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: development
+  annotations:
+    # Tier 3: the development environment runs inside the Linkerd mesh, so
+    # everything deployed here gets a sidecar at pod-creation time. The
+    # production overlay deliberately does NOT have this: the same app should
+    # exist both meshed and unmeshed for comparison.
+    linkerd.io/inject: enabled

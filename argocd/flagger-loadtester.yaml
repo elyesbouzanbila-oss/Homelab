@@ -12,9 +12,8 @@ spec:
   source:
     repoURL: https://flagger.app
     chart: loadtester
-    # Range so ArgoCD picks a current release. After the first sync, pin it to the
-    # exact version it resolved (argocd app get flagger-loadtester).
-    targetRevision: 0.*
+    # Pinned to the version the first ArgoCD sync resolved (was: range 0.*).
+    targetRevision: 0.39.0
   destination:
     server: https://kubernetes.default.svc
     namespace: demo

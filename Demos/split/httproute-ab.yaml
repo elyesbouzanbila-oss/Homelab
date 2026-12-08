@@ -1,0 +1,29 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: echo-ab, namespace: split}
+spec:
+  parentRefs:
+    - {name: echo, kind: Service, group: core, port: 80}
+  rules:
+    # A/B: requests carrying the header go to v2, everything else to v1.
+    # First rule that matches wins; the catch-all below is the v1 default.
+    - matches:
+        - headers:
+            - {type: Exact, name: x-version, value: v2}
+      backendRefs:
+        - {name: echo-v2, port: 80}
+    - backendRefs:
+        - {name: echo-v1, port: 80}
+# This route is an ALTERNATIVE to echo-split, not an addition: both attach to the
+# same parent Service, both match every request, and for equally specific routes
+# Gateway API falls back to attachment order, so one would shadow the other
+# unpredictably. Switch between them:
+#
+#   kubectl delete httproute echo-split -n split
+#   kubectl apply -f Demos/split/httproute-ab.yaml
+#
+# Verify (meshed caller only — Traefik would bypass header routing):
+#   kubectl -n development exec loadgen -- \
+#     sh -c 'for i in $(seq 10); do curl -s -H "x-version: v2" http://echo.split/api/info; echo; done' \
+#     | grep -o '"message": *"v[12]"' | sort | uniq -c
+# All ten should say v2; without the header, all ten say v1.

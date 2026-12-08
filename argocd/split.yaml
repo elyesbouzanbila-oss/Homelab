@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: split
+  namespace: argocd
+  annotations:
+    # No CRD dependency: Deployments, Services and HTTPRoutes all exist already.
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/elyesbouzanbila-oss/Homelab.git
+    targetRevision: master
+    path: Demos/split
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: split
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true]
+    retry:
+      limit: 5
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}
+# Phase 8 bonus route demo. Note for whoever edits this later: the cluster now
+# holds echos applied by hand. ArgoCD adopts them, but the weighted route reads
+# 50/50 here while the demo ended there too — if you are mid-demo at another
+# weight, finish the demo before the first sync, or temporarily set selfHeal to
+# false.

@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: development
 resources:
   - ../../base
+  - namespace.yaml
 replicas:
   - name: api
     count: 1
