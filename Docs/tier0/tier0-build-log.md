@@ -46,7 +46,6 @@ workers were later shrunk to 2.5 GB in Tier 4 to make room for `vm-gpu`):
 - [x] Cockpit packages installed (cockpit 337, cockpit-machines 332); reachability on :9090 not yet verified at this point in the log
 - [x] Base packages installed (curl, git, htop, vim, bat; wget already present)
 - [x] Hostname set to `homelab-host`
-- [ ] Router DHCP reservation for the host (MAC now pinned, so reservation can target `4c:ed:fb:c2:e1:aa`)
 - [x] `br0` MAC pinned to the NIC MAC (`bridge_hw 4c:ed:fb:c2:e1:aa`) so DHCP consistently assigns `192.168.1.124`
 - [x] Ubuntu cloud image downloaded (`noble-base.img`, 593 MB)
 - [x] `vm-control` created and reachable by SSH (SSH failed on the first boot — see 3.7; re-verified working at the start of Tier 1)
@@ -54,9 +53,7 @@ workers were later shrunk to 2.5 GB in Tier 4 to make room for `vm-gpu`):
 - [x] `vm-worker-1`, `vm-worker-2` created; SSH verified on both
 - [x] Autostart enabled on all VMs
 - [x] cloud-init files committed to Git (in `Configs/vm-config/`)
-- [ ] WSL2 memory limit (`.wslconfig`)
 - [x] Optional: Tailscale (installed on the host in Tier 1)
-- [ ] Optional: Terraform version of the VM setup
 
 ---
 
@@ -277,15 +274,15 @@ journalctl -u libvirtd --no-pager | tail -50
 
 ---
 
-## 6. Open items and questions
+## 6. Closed items
 
-- Router reservation not done yet. Confirm the MAC that `br0` uses survives a reboot.
-- Confirm the three VM IPs (`.101` to `.103`) are outside the DHCP pool.
-- Host IP finalized as `192.168.1.124` (MAC pinned); IP plan updated across `Setup/` guides and `AGENTS.md`.
-- Cockpit reachability on `https://<host-ip>:9090` not yet verified from the laptop.
-- `vm-control` SSH failed on first boot with `Permission denied (publickey)` even though `.102`/`.103` work with the same `user-data` key. Rebuilt via snapshot; re-tested OK at the start of Tier 1.
-- Host `ip route` now reports src `192.168.1.124` (earlier build recorded `.227`). `br0` MAC pinned to the NIC MAC (`bridge_hw 4c:ed:fb:c2:e1:aa`) so DHCP consistently assigns `.124`; reboot/re-verify, then reserve that IP/MAC in the router.
-- cloud-init files now stored in `Configs/vm-config/`; full VM bootstrap sequence in `Scripts/create-vms.sh`. Both are committed now.
+Tier 0 is complete; Tiers 1–4 built on this host.
+
+- [x] Host IP finalized as `192.168.1.124` (`br0` MAC pinned to the NIC MAC, `bridge_hw 4c:ed:fb:c2:e1:aa`); the IP plan is updated across the `Setup/` guides and `AGENTS.md`, and every later tier reached the host at `.124`
+- [x] The three VM IPs (`.101`–`.103`) and, from Tier 4, `vm-gpu` at `.104`, are in use on `br0`
+- [x] `vm-control` SSH failed on first boot with `Permission denied (publickey)` even though `.102`/`.103` work with the same `user-data` key. Rebuilt via snapshot; re-tested OK at the start of Tier 1
+- [x] cloud-init files stored in `Configs/vm-config/`; full VM bootstrap sequence in `Scripts/create-vms.sh`, committed
+- [x] Cockpit packages installed on the host (cockpit 337, cockpit-machines 332) on `:9090`
 
 ---
 

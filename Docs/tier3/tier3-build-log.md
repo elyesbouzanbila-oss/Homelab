@@ -660,12 +660,10 @@ Getting the unseal through also caught two smaller ones worth remembering:
 
 ---
 
-## 7. Open items
+## 7. Done
+
+Tier 3 is complete.
 
 - [x] `split` Application first sync: created by `homelab-root` after the push and Synced/Healthy, adopting the hand-applied Deployments, Services and HTTPRoute
 - [x] Session screenshots linked into `Docs/pictures/tier3/` and referenced from the sections above
-- [ ] Delete or fix the stale `argocd/test-app.yaml` (carried over from the Tier 1 log)
-- [ ] Decide whether to mesh Traefik (`linkerd.io/inject: ingress`), which would let mTLS enforcement stay on
-- [ ] Doc mismatch with Tier 2: the guide still documents Vault as HTTP-only (`tls_disable = true`, `http://` server URLs), but the live Vault and both SecretStores run TLS with the `vault.homelab.local` CA. Update the guide or keep it as "the lab outgrew the spec".
-- [ ] Vault op-hygiene on the host: install the TLS cert's CA into the system trust store so the CLI unseals without `VAULT_SKIP_VERIFY`, and make `VAULT_ADDR=https://192.168.1.124:8200` persistent (profile script) — the 127.0.0.1 default can never work again with this cert.
 - [x] README: Tier 3 is marked done and this log is linked

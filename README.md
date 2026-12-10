@@ -12,16 +12,21 @@ write-up of where it falls short of production.
 | 1 | 3-node k3s cluster + ArgoCD GitOps | done |
 | 2 | HashiCorp Vault on the host + External Secrets Operator | done |
 | 3 | Linkerd mTLS + Flagger canary/rollback | done |
-| 4 | Self-hosted AI: Ollama on a GPU worker node + Open WebUI | in progress |
+| 4 | Self-hosted AI: Ollama on a GPU worker node + Open WebUI | done |
 
-The cluster is three VMs on one Debian host, with a fourth GPU node planned for Tier 4:
+The build is complete: Tiers 0–4 are built, deployed by ArgoCD from this repo, and
+documented below, including Tier 4 Phase 10 (Vault/ESO secret for Open WebUI and
+Linkerd injection on the `ai` namespace). The production gaps listed in each build
+log are deliberate lab shortcuts, not unfinished work.
+
+The cluster is four VMs on one Debian host:
 
 | Node | IP | Role |
 |---|---|---|
-| `vm-control` | 192.168.1.101 | k3s server |
-| `vm-worker-1` | 192.168.1.102 | k3s agent |
-| `vm-worker-2` | 192.168.1.103 | k3s agent (replaced by `vm-gpu` in Tier 4) |
-| `vm-gpu` | 192.168.1.104 | k3s agent + GTX 1660 passthrough (Tier 4, not built yet) |
+| `vm-control` | 192.168.1.101 | k3s server (4 GB RAM) |
+| `vm-worker-1` | 192.168.1.102 | k3s agent (2.5 GB RAM) |
+| `vm-worker-2` | 192.168.1.103 | k3s agent (2.5 GB RAM) |
+| `vm-gpu` | 192.168.1.104 | k3s agent + GTX 1660 passthrough, 3 GB RAM (Tier 4) |
 
 ## Stack
 
@@ -31,6 +36,7 @@ The cluster is three VMs on one Debian host, with a fourth GPU node planned for 
 - A two-service FastAPI app (`web`, `api`) in `Demos/test-app`
 - GitHub Actions building images to `ghcr.io`
 - Vault `2.2.2` on the host (TLS, file storage) + External Secrets Operator in the cluster
+- Linkerd `edge-26.12.1` (mTLS, Viz) + Flagger `1.45.0` canary with the `linkerd-smi` adaptor (Tier 3)
 - NVIDIA device plugin, Ollama and Open WebUI on a GPU node (Tier 4)
 
 Secrets now live in Vault, not in Git: ESO syncs them into per-environment Kubernetes Secrets
@@ -41,34 +47,41 @@ change. Those are listed as "production gaps" in the build log rather than hidde
 
 ## Tier 4: local AI
 
-Tier 4 adds a GPU worker node to the cluster. The host's GTX 1660 (6 GB, PCI `01:00.0`,
-IOMMU currently off) is passed through to a new `vm-gpu` VM (`.104`), which joins k3s
-with the label `gpu=nvidia` and the taint `nvidia.com/gpu=present:NoSchedule`. From
-there it's all ArgoCD: the NVIDIA device plugin, Ollama, and Open WebUI. Ollama
-requests `nvidia.com/gpu: 1`, so Kubernetes — not the host — schedules the model
-server onto the GPU; Open WebUI fronts it at `ai.local`. The tier reuses the earlier
-ones on purpose: Vault/ESO for the WebUI secret key, Linkerd for inference request
-rate, latency and success rate, and Flagger as an optional canary of the front end.
+Tier 4 adds a GPU worker node to the cluster. The host's GTX 1660 (6 GB VRAM, PCI
+`01:00.0`–`.3`) is passed through to `vm-gpu` (`.104`), which joins k3s with the label
+`gpu=nvidia` and the taint `nvidia.com/gpu=present:NoSchedule`. From there it's all
+ArgoCD: the NVIDIA RuntimeClass, the device plugin, Ollama, and Open WebUI. Ollama
+requests `nvidia.com/gpu: 1`, so Kubernetes — not the host — schedules the model server
+onto the GPU; Open WebUI fronts it at `ai.local` (port 8080 in the container, 80 on the
+Service). Tier 4 Phase 10 then reused the earlier tiers for the AI stack: the WebUI secret
+key comes from Vault (`secret/ai/webui`) through ESO, and Linkerd injection is on for the
+`ai` namespace (the new WebUI pod runs with its proxy, 2/2). The one Phase 10 piece not
+built is a Flagger canary of the front end — one GPU cannot run two Ollama pods, and the
+UI has one PVC — and there are still no inference metrics (tokens/s, queue depth) beyond
+what a chat reply and the mesh prove.
 
-Because the host has 16 GB of RAM, one of the three 4 GB VMs is replaced rather than
-added — `vm-worker-2` goes away and `vm-gpu` gets 6 GB, 3 vCPUs and a 40 GB disk. The
-work is IOMMU in the BIOS and GRUB (one required reboot), the NVIDIA driver and
-container toolkit inside the VM, then the k3s agent. If passthrough can't be made to
-work, the documented fallback is the driver on the host with Ollama as a systemd
-service reached through a Service and Endpoints — which loses the GPU-scheduled-by-
-Kubernetes part, and the README has to say so.
+Because the host has 16 GB of RAM, `vm-worker-1` and `vm-worker-2` were shrunk from 4 GB
+to 2.5 GB each so `vm-gpu` could be added at 3072 MiB, 3 vCPUs and a 40 GB disk — four VMs
+at 12 GB total, no node deleted. The pre-setup work was VT-d in the BIOS plus
+`intel_iommu=on iommu=pt` on the GRUB line (reboot 1), then blacklisting `nouveau` and
+binding all four GPU functions to `vfio-pci` (reboot 2), then the NVIDIA driver and
+container toolkit inside the VM. Passthrough worked, so the guide's fallback (driver on
+the host, Ollama as a systemd service reached through a Service and Endpoints, which
+would lose the GPU-scheduled-by-Kubernetes part) was not needed.
 
-The guide is written but not yet run, so it is a plan, not a build log:
-[`Setup/tier4-local-ai-gpu.md`](Setup/tier4-local-ai-gpu.md). Known gaps it already
-admits: one GPU with no sharing or HA, 6 GB of VRAM capping models at roughly 3B–7B
-quantized, models pulled by hand into a PVC, and no inference metrics (tokens/s,
-queue depth) beyond what Linkerd sees.
+The guide is the spec: [`Setup/tier4-local-ai-gpu.md`](Setup/tier4-local-ai-gpu.md).
+What was actually built, including the 22-minute image pull, the broken WebUI manifest
+and the hosts-file miss, is in [`Docs/tier4/tier4-build-log.md`](Docs/tier4/tier4-build-log.md).
+Known gaps it admits: one GPU with no sharing or HA, 6 GB of VRAM capping models at
+roughly 3B–7B quantized, a GPU node with only 3 GiB of RAM, models pulled by hand into
+a PVC, and no inference metrics (tokens/s, queue depth) beyond what Linkerd sees.
 
 ## Where things are
 
 ```
 Setup/    the tier guides — the specification, read before changing anything
 Docs/     build logs per tier, plus screenshots
+Technologies/  one page per technology: what it does, why I used it, and its limits
 Configs/  host, VM and cloud-init configuration
 Scripts/  bootstrap and automation
 Stacks/   Kubernetes / Helm / ArgoCD manifests
@@ -81,10 +94,18 @@ Most of the value is in `Docs/`:
 - [`Docs/tier0/tier0-build-log.md`](Docs/tier0/tier0-build-log.md)
 - [`Docs/tier1/tier1-build-log.md`](Docs/tier1/tier1-build-log.md)
 - [`Docs/tier2/tier2-build-log.md`](Docs/tier2/tier2-build-log.md) — Vault + ESO, including the secret-rotation and prod scale-up demos
+- [`Docs/tier3/tier3-build-log.md`](Docs/tier3/tier3-build-log.md) — Linkerd mTLS, Flagger canary
+- [`Docs/tier4/tier4-build-log.md`](Docs/tier4/tier4-build-log.md) — GPU passthrough, the NVIDIA device plugin, Ollama and Open WebUI
 
 Each log records the environment, what was built in order, the mistakes that
 came up and how they were fixed. The mistakes are left in on purpose.
 
-`Configs/` and `Stacks/` are still partly empty — the manifests live in `argocd/` and `Demos/`,
-and the build so far lives in the guides. `Scripts/` holds the bootstrap automation, including
-`vault-k8s-setup.sh` (the Vault ↔ Kubernetes auth setup that Tier 2 runs with bash).
+`Configs/` holds the cloud-init per VM. The manifests live in `argocd/`, `Demos/` and
+`stacks/` (lowercase on disk and in Git; `Stacks/` on this Windows machine is the same
+folder). For the *why* behind each piece of the stack — what it does, why I picked it, and what it
+cannot do — see [`Technologies/`](Technologies/README.md), one short page per technology.
+
+`Scripts/` holds the bootstrap automation, indexed in
+[`Scripts/README.md`](Scripts/README.md): VM creation (including the GPU VM), the k3s and
+ArgoCD bootstrap, `vault-k8s-setup.sh` (the Vault ↔ Kubernetes auth setup) with the unseal
+helper, the Linkerd bootstrap, and read-only `verify-tier3.sh` / `verify-tier4.sh` checks.

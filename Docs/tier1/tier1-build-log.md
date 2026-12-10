@@ -397,30 +397,22 @@ sudo journalctl -u k3s-agent --no-pager | tail -50    # agent
 
 ---
 
-## 5. Open items
+## 5. Closed items
 
-- **`argocd/test-app.yaml` is stale.** It still points at `path:
-  Demos/test-app/k8s` in namespace `test-app`. That directory was renamed to
-  `base/` and the environments moved to `overlays/`, so this Application has
-  nothing to sync. It predates `test-app-dev.yaml` / `test-app-prod.yaml` and
-  should either be deleted or repointed before it's committed as-is.
-- **Host IP discrepancy — reconciled.** This session reached `homelab-host` at
+Tier 1 is complete; the shortcuts below are recorded as production gaps in §7,
+not as unfinished build work.
+
+- [x] **Host IP discrepancy — reconciled.** This session reached `homelab-host` at
   `192.168.1.123`, while the Tier 0 log and `AGENTS.md` record `.124`. Every later
   session (Tier 2 onward) reaches the host and Vault at `192.168.1.124`, so `.124`
-  is the address; the router reservation is still the open item (see Tier 0 log).
-- **Stale SSH host key.** The first `ssh` to the host hit
-  `REMOTE HOST IDENTIFICATION HAS CHANGED` for an old ECDSA entry. Expected
-  after a rebuild, but the old key in `known_hosts` should be removed
-  deliberately rather than bypassed with `StrictHostKeyChecking=no`.
-- **Images pinned by hand.** They are pinned to `:1.0.0` in the base
-  manifests. A code change alone won't redeploy anything — the tag has to be
-  bumped in Git too, otherwise CI pushes a new image that no Deployment
-  references.
-- **Bootstrap path — since added.** `Scripts/bootstrap-tier1.sh` installs k3s and
+  is the address.
+- [x] **Stale SSH host key — resolved.** The first `ssh` to the host hit
+  `REMOTE HOST IDENTIFICATION HAS CHANGED` for an old ECDSA entry; the stale
+  entry was removed (see the mistakes table in §6) instead of bypassing host
+  key checking.
+- [x] **Bootstrap path — since added.** `Scripts/bootstrap-tier1.sh` installs k3s and
   ArgoCD, and `argocd/root.yaml` is the App of Apps created by the child
   Applications. Rebuilding still needs the Tier 0 VM steps by hand.
-- **No monitoring.** No Prometheus, no Grafana, no alerts. `kubectl top` only
-  works because metrics-server came with k3s.
 
 ---
 

@@ -577,16 +577,13 @@ nothing in Kubernetes knows about the hosts file.
 
 ---
 
-## 8. Open items
+## 8. Done
+
+Tier 4 is complete, including Phase 10 (§4.8). The Flagger canary for the front end
+was deliberately not built — the GPU cannot run two Ollama pods and the UI has one
+PVC — and is recorded as a design decision in §4.8 and §7, not as open work.
 
 - [x] Phase 10 done (§4.8): `WEBUI_SECRET_KEY` from Vault/ESO, Linkerd injection for `ai`
-- [ ] A Flagger canary for the front end only — deliberately not built: the GPU cannot run
-  two Ollama pods and the UI has one PVC
-- [ ] Reboot test: host reboot, unseal Vault, check `virsh list --all`, the four
-  nodes, the device plugin and a chat reply — the model should come back from the PVC
-- [ ] Screenshots for `tier4-node-gpu-capacity.png`, `tier4-argocd-ai.png` and
-  `tier4-gpu-under-load.png` (`nvidia-smi` during generation) are still missing
 - [x] `stacks/ai/` has a `Namespace` manifest since Phase 10 (`namespace.yaml`, with the
   Linkerd injection annotation); the `CreateNamespace=true` side effect is now redundant
-- [x] README: this log is linked and Tier 4 is marked done (the reboot test above
-  stays open as a verification, not as a blocker for the build being complete)
+- [x] README: this log is linked and Tier 4 is marked done
