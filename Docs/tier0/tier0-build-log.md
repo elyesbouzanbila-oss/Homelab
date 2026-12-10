@@ -20,7 +20,8 @@ Last updated: 2026-12-03
 | Host IP (via DHCP on `br0`) | `192.168.1.124` (after pinning br0 MAC to the NIC MAC; router reservation still pending) |
 | Workstation | Laptop, Windows 11 + WSL2 (Ryzen 9 HX, 16 GB) |
 
-Planned VMs (Ubuntu 24.04 cloud image, 2 vCPU, 4 GB RAM, 30 GB thin disk each):
+Planned VMs (Ubuntu 24.04 cloud image, 2 vCPU, 4 GB RAM, 30 GB thin disk each; the two
+workers were later shrunk to 2.5 GB in Tier 4 to make room for `vm-gpu`):
 
 | VM | IP | Role |
 |---|---|---|
@@ -42,19 +43,19 @@ Planned VMs (Ubuntu 24.04 cloud image, 2 vCPU, 4 GB RAM, 30 GB thin disk each):
 - [x] libvirt installed, `virsh list --all` works
 - [x] `LIBVIRT_DEFAULT_URI=qemu:///system` set in `~/.bashrc` and verified (`virsh uri`)
 - [x] `/etc/hosts` updated so `sudo` no longer warns about `homelab-host`
-- [x] Cockpit packages installed (cockpit 337, cockpit-machines 332); reachability on :9090 not yet verified
+- [x] Cockpit packages installed (cockpit 337, cockpit-machines 332); reachability on :9090 not yet verified at this point in the log
 - [x] Base packages installed (curl, git, htop, vim, bat; wget already present)
 - [x] Hostname set to `homelab-host`
 - [ ] Router DHCP reservation for the host (MAC now pinned, so reservation can target `4c:ed:fb:c2:e1:aa`)
 - [x] `br0` MAC pinned to the NIC MAC (`bridge_hw 4c:ed:fb:c2:e1:aa`) so DHCP consistently assigns `192.168.1.124`
 - [x] Ubuntu cloud image downloaded (`noble-base.img`, 593 MB)
-- [ ] `vm-control` created and reachable by SSH (created/running; SSH failed on first boot — see 3.7)
+- [x] `vm-control` created and reachable by SSH (SSH failed on the first boot — see 3.7; re-verified working at the start of Tier 1)
 - [x] First snapshot (`clean-os`) on all three VMs (shutoff state)
 - [x] `vm-worker-1`, `vm-worker-2` created; SSH verified on both
 - [x] Autostart enabled on all VMs
-- [ ] cloud-init files committed to Git
+- [x] cloud-init files committed to Git (in `Configs/vm-config/`)
 - [ ] WSL2 memory limit (`.wslconfig`)
-- [ ] Optional: Tailscale
+- [x] Optional: Tailscale (installed on the host in Tier 1)
 - [ ] Optional: Terraform version of the VM setup
 
 ---
@@ -226,7 +227,7 @@ for vm in vm-control vm-worker-1 vm-worker-2; do virsh start "$vm"; done
 
 **Verification:**
 - `vm-worker-1` (`.102`) and `vm-worker-2` (`.103`): SSH login works, `hostname` correct, ~3.8 GB RAM, ~28 GB disk.
-- `vm-control` (`.101`): responds to ping but SSH returned `Permission denied (publickey)` on the first boot. Likely cloud-init user-data not yet applied at that moment (or a stale instance-id). The disk was rebuilt and snapshot recreated; **not re-tested after rebuild** — verify before Tier 1.
+- `vm-control` (`.101`): responds to ping but SSH returned `Permission denied (publickey)` on the first boot. Likely cloud-init user-data not yet applied at that moment (or a stale instance-id). The disk was rebuilt and snapshot recreated; **not re-tested after rebuild** — verify before Tier 1 (it worked when Tier 1 began, see the Tier 1 log §3.1).
 
 **Notes:**
 - Host `ip route` now reports src `192.168.1.124` (earlier recorded `.227`); confirm before router reservation.
@@ -236,16 +237,15 @@ for vm in vm-control vm-worker-1 vm-worker-2; do virsh start "$vm"; done
 
 ## 4. Next steps
 
-1. Install Cockpit: `sudo apt install -y cockpit cockpit-machines`, then open `https://<host-ip>:9090`.
-2. Reserve the host IP in the router.
-3. Create `vm-control` by hand:
+1. Reserve the host IP in the router (Cockpit itself was already installed above).
+2. Create `vm-control` by hand:
    - Download the Ubuntu 24.04 cloud image to `/var/lib/libvirt/images/noble-base.img`.
    - Write `user-data`, `meta-data-vm-control` and `network-config-vm-control` in `~/vm-config`.
    - `qemu-img create` a 30 GB overlay disk, then `virt-install --import --cloud-init ...` with `--network bridge=br0`.
    - Check: ping `192.168.1.101`, SSH in, `hostname` prints `vm-control`.
-4. `virsh autostart vm-control`, shut it down, take the first snapshot:
+3. `virsh autostart vm-control`, shut it down, take the first snapshot:
    `virsh snapshot-create-as vm-control --name clean-os`
-5. Repeat for the two workers.
+4. Repeat for the two workers.
 
 ---
 
@@ -283,9 +283,9 @@ journalctl -u libvirtd --no-pager | tail -50
 - Confirm the three VM IPs (`.101` to `.103`) are outside the DHCP pool.
 - Host IP finalized as `192.168.1.124` (MAC pinned); IP plan updated across `Setup/` guides and `AGENTS.md`.
 - Cockpit reachability on `https://<host-ip>:9090` not yet verified from the laptop.
-- `vm-control` SSH failed on first boot with `Permission denied (publickey)` even though `.102`/`.103` work with the same `user-data` key. Rebuilt via snapshot; not re-tested after rebuild — verify before Tier 1.
+- `vm-control` SSH failed on first boot with `Permission denied (publickey)` even though `.102`/`.103` work with the same `user-data` key. Rebuilt via snapshot; re-tested OK at the start of Tier 1.
 - Host `ip route` now reports src `192.168.1.124` (earlier build recorded `.227`). `br0` MAC pinned to the NIC MAC (`bridge_hw 4c:ed:fb:c2:e1:aa`) so DHCP consistently assigns `.124`; reboot/re-verify, then reserve that IP/MAC in the router.
-- cloud-init files now stored in `Configs/vm-config/`; full VM bootstrap sequence in `Scripts/create-vms.sh`. Neither committed yet (rule 7 — needs explicit request).
+- cloud-init files now stored in `Configs/vm-config/`; full VM bootstrap sequence in `Scripts/create-vms.sh`. Both are committed now.
 
 ---
 

@@ -18,7 +18,7 @@ Last updated: 2026-12-08
 | Workstation | OMEN 16 laptop, Windows 11 Pro, Ryzen 9 8940HX, 16 GB RAM |
 | Working shell | WSL2 Debian 13 (trixie), `fish` 4.0.2 |
 | Cluster host | `homelab-host` (Debian 13), VMs on `br0` from Tier 0 |
-| VMs | Ubuntu 24.04.5 LTS, 2 vCPU / 4 GB / 30 GB each |
+| VMs | Ubuntu 24.04.5 LTS, 2 vCPU / 4 GB / 30 GB each (the two workers were later shrunk to 2.5 GB in Tier 4) |
 | k3s | `v1.37.3+k3s1` on all three nodes |
 | Linkerd | `edge-26.12.1` (edge channel, CLI and control plane matched) |
 | Linkerd Viz | bundled `prometheus`, `web`, `tap`, `tap-injector`, `metrics-api` in `linkerd-viz` |
@@ -68,7 +68,7 @@ Resource headroom, measured after the control plane and viz were running:
 - [x] Phase 8 bonus: `split` namespace, two podinfo versions behind one parent Service, 90/10 then 50/50 over `HTTPRoute`
 - [x] Phase 8 A/B: the `x-version` header route verified 10/0 vs 0/10 (3.13)
 - [x] Phase 7/8 follow-ups committed (`42adbcb`): `Demos/split/` (namespace + A/B route, weighted route kept as a commented reference), `argocd/split.yaml`, the version pins, and the dev-overlay namespace manifest
-- [ ] Push `master` (`42adbcb`) so `homelab-root` creates the `split` Application, then verify its first sync adopts the hand-applied resources
+- [x] Pushed `master` past `42adbcb`; `homelab-root` created the `split` Application and it shows Synced/Healthy
 
 ---
 
@@ -183,7 +183,7 @@ plaintext:
 kubectl annotate namespace development linkerd.io/default-inbound-policy=all-authenticated
 ```
 
-That worked, and it also broke `sample-app.local` in the browser: Traefik is not
+That worked, and it also broke `dev.test-app.local` in the browser: Traefik is not
 meshed, so its requests were rejected. The choice is mesh the ingress controller
 or drop the policy for the demo, and for this tier I dropped it — `development`
 currently has `linkerd.io/inject: enabled` and no `default-inbound-policy`:
@@ -586,7 +586,7 @@ Getting the unseal through also caught two smaller ones worth remembering:
 | Problem | Cause | Fix |
 |---|---|---|
 | Sidecar annotation had no effect | Injection happens at pod creation only | `kubectl rollout restart deployment/api deployment/web` |
-| `sample-app.local` stopped responding after enforcing mTLS | Traefik is not meshed, so `all-authenticated` rejected it | Remove the `default-inbound-policy` annotation (or mesh the ingress) |
+| `dev.test-app.local` stopped responding after enforcing mTLS | Traefik is not meshed, so `all-authenticated` rejected it | Remove the `default-inbound-policy` annotation (or mesh the ingress) |
 | Flagger could not find `TrafficSplit` | The Linkerd provider needs the SMI adaptor | Install `linkerd-smi` before Flagger |
 | Canary stuck at `Initializing` | No metrics: nothing was loading the canary, or Prometheus unreachable | Check the load-test webhook, the load tester's mesh status, and `http://prometheus.linkerd-viz:9090` |
 | `request-success-rate` has no data | The load tester pod was not meshed | Annotate `demo`; the webhook pod must be 2/2 |
@@ -609,17 +609,19 @@ Getting the unseal through also caught two smaller ones worth remembering:
 - **Vault re-seals after every reboot**, and the first symptom is ArgoCD showing
   `Degraded` for apps whose pods are fine (`Caused by external-secrets.io/SecretStore`).
   Unseal first, then believe the health status.
-- `vm-control` runs at ~70% memory with the Linkerd control plane plus viz. That
-  is the ceiling; a fourth controller or another demo will push it over.
-- The `demo` namespace is intentionally left in the failed state (tag
-  `does-not-exist`). To restart the demo from a clean slate, set a real tag:
-  `kubectl -n demo set image deploy/podinfo podinfod=ghcr.io/stefanprodan/podinfo:6.0.1`.
+- `vm-control` measured 2772 MiB (70%) right after the control plane and viz were
+  installed (measured later at 2428 MiB / 62%). That is the ceiling; another
+  control plane or demo will push it over.
+- The `demo` namespace is **not** left in the failed state: §3.12 ends with
+  `podinfo-primary` promoted at 6.0.0 and the original Deployment scaled to zero.
+  To replay the failure demo, change the image tag in `Demos/podinfo/deployment.yaml`
+  and commit (a `kubectl set image` would be reverted by ArgoCD `selfHeal`).
 - Never create `podinfo`, `podinfo-primary` or `podinfo-canary` Services by hand.
 - `kubectl -n demo get canary podinfo -w` and `kubectl -n demo describe canary podinfo`
   (Events) are the two windows into a rollout.
 - `linkerd viz dashboard` port-forwards to `127.0.0.1:50750`; the load tester and
   the dashboard are the things to check first when a canary misbehaves.
-- Traffic from the browser (`sample-app.local` through Traefik) is not in the
+- Traffic from the browser (`dev.test-app.local` through Traefik) is not in the
   mesh. Use the in-cluster load generator for anything that must show up in the
   metrics.
 - Chart versions in `argocd/{flagger,linkerd-smi,flagger-loadtester}.yaml` are
@@ -642,7 +644,7 @@ Getting the unseal through also caught two smaller ones worth remembering:
 - **Linkerd edge, not stable**, on both CLI and control plane. Fine for a lab;
   production tracks stable and pins.
 - **The mesh control plane lives on the single control-plane node**, with no HA.
-  `vm-control` is already at 70% memory.
+  `vm-control` already measured 70% (later 62%) of its memory.
 - **No trust-anchor rotation** and no cert-manager wiring; Linkerd's own issuer
   certs are in cluster Secrets and rotate, the trust anchor does not.
 - **mTLS enforcement is not on**: `development` injects but would accept
@@ -651,19 +653,19 @@ Getting the unseal through also caught two smaller ones worth remembering:
   retries or per-route metrics.
 - **No alerting on canary failures.** A rollback is visible only to whoever is
   watching `kubectl get canary`.
-- **Phase 7 adoption is incomplete**: three Helm releases still own the mesh
-  add-ons, and the root App of Apps (`argocd/root.yaml`) is not installed in the
-  cluster, so nothing is picked up automatically yet.
+- **Phase 7 adoption is complete** (§3.12): the three Helm releases were
+  uninstalled, `argocd/root.yaml` was applied, and ArgoCD owns `linkerd-smi`,
+  `flagger` and `flagger-loadtester`.
 - Vault still needs manual unseal, which now also shows up as ArgoCD `Degraded`.
 
 ---
 
 ## 7. Open items
 
-- [ ] After the commit below syncs: watch the first sync of the `split` Application — it should adopt the hand-applied Deployments, Services and HTTPRoute cleanly (`selfHeal` enforces the committed state)
-- [ ] Link the session screenshots (applications table, release-from-Git canary, A/B tallies) into `Docs/pictures/tier3/` and reference them from these sections
+- [x] `split` Application first sync: created by `homelab-root` after the push and Synced/Healthy, adopting the hand-applied Deployments, Services and HTTPRoute
+- [x] Session screenshots linked into `Docs/pictures/tier3/` and referenced from the sections above
 - [ ] Delete or fix the stale `argocd/test-app.yaml` (carried over from the Tier 1 log)
 - [ ] Decide whether to mesh Traefik (`linkerd.io/inject: ingress`), which would let mTLS enforcement stay on
 - [ ] Doc mismatch with Tier 2: the guide still documents Vault as HTTP-only (`tls_disable = true`, `http://` server URLs), but the live Vault and both SecretStores run TLS with the `vault.homelab.local` CA. Update the guide or keep it as "the lab outgrew the spec".
 - [ ] Vault op-hygiene on the host: install the TLS cert's CA into the system trust store so the CLI unseals without `VAULT_SKIP_VERIFY`, and make `VAULT_ADDR=https://192.168.1.124:8200` persistent (profile script) — the 127.0.0.1 default can never work again with this cert.
-- [ ] README: move Tier 3 from "planned" to done, and link this log
+- [x] README: Tier 3 is marked done and this log is linked

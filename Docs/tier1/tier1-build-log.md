@@ -16,7 +16,7 @@ Last updated: 2026-12-05
 | Workstation | OMEN 16 laptop, Windows 11 Pro, Ryzen 9 8940HX, 16 GB RAM |
 | Working shell | WSL2, Debian 13 (trixie), kernel 6.18, `fish` 4.0.2 |
 | Cluster host | `homelab-host` (Debian 13, kernel 6.12), the host from Tier 0 |
-| VMs | Ubuntu 24.04.5 LTS cloud image, 2 vCPU / 4 GB / 30 GB each on `br0` |
+| VMs | Ubuntu 24.04.5 LTS cloud image, 2 vCPU / 4 GB / 30 GB each on `br0` (workers later shrunk to 2.5 GB in Tier 4) |
 | k3s version | `v1.37.3+k3s1` (all three nodes) |
 | Container runtime | `containerd://2.3.7-k3s1` |
 | Ingress | Traefik (bundled with k3s), `web` entrypoint on :80 |
@@ -52,8 +52,8 @@ Cluster layout (unchanged from the guide):
 - [x] Read-only ServiceAccount + RBAC proof (`kubectl auth can-i` yes/no)
 - [x] Tailscale installed on the host (optional Tier 0 item)
 - [x] `argocd-initial-admin-secret` deleted after the password change
-- [ ] Bootstrap script (`make bootstrap`) / App of Apps — not started
-- [ ] `Scripts/` and `Configs/` still largely unpopulated
+- [x] Bootstrap script (`Scripts/bootstrap-tier1.sh`) and App of Apps (`argocd/root.yaml`) — added later, see commit `b2e9b1b`
+- [x] `Scripts/` and `Configs/` populated (later tiers added the Vault, Linkerd and GPU scripts)
 
 ---
 
@@ -404,9 +404,10 @@ sudo journalctl -u k3s-agent --no-pager | tail -50    # agent
   `base/` and the environments moved to `overlays/`, so this Application has
   nothing to sync. It predates `test-app-dev.yaml` / `test-app-prod.yaml` and
   should either be deleted or repointed before it's committed as-is.
-- **Host IP discrepancy to confirm.** This session reached `homelab-host` at
-  `192.168.1.123`, while the Tier 0 log and `AGENTS.md` record `.124`. One of
-  the two is stale — the addresses need reconciling and reserving.
+- **Host IP discrepancy — reconciled.** This session reached `homelab-host` at
+  `192.168.1.123`, while the Tier 0 log and `AGENTS.md` record `.124`. Every later
+  session (Tier 2 onward) reaches the host and Vault at `192.168.1.124`, so `.124`
+  is the address; the router reservation is still the open item (see Tier 0 log).
 - **Stale SSH host key.** The first `ssh` to the host hit
   `REMOTE HOST IDENTIFICATION HAS CHANGED` for an old ECDSA entry. Expected
   after a rebuild, but the old key in `known_hosts` should be removed
@@ -415,8 +416,9 @@ sudo journalctl -u k3s-agent --no-pager | tail -50    # agent
   manifests. A code change alone won't redeploy anything — the tag has to be
   bumped in Git too, otherwise CI pushes a new image that no Deployment
   references.
-- **No bootstrap path.** There is no bootstrap script or App of Apps yet, so
-  rebuilding the cluster is still a manual sequence of commands from this log.
+- **Bootstrap path — since added.** `Scripts/bootstrap-tier1.sh` installs k3s and
+  ArgoCD, and `argocd/root.yaml` is the App of Apps created by the child
+  Applications. Rebuilding still needs the Tier 0 VM steps by hand.
 - **No monitoring.** No Prometheus, no Grafana, no alerts. `kubectl top` only
   works because metrics-server came with k3s.
 
@@ -447,8 +449,8 @@ sudo journalctl -u k3s-agent --no-pager | tail -50    # agent
   the API down.
 - **Workers are unlabelled and untainted.** Nothing controls which node a pod
   lands on, so `argocd-server` and the app share workers with no affinity rules.
-- **NodePort-grade exposure.** Traefik sits on the LAN with self-signed paths
-  and no cert-manager; `test-app.local` relies on a hosts file.
+- **Plain-HTTP exposure.** Traefik sits on the LAN with no TLS and no cert-manager;
+  the `.local` names rely on a hosts file.
 - **No NetworkPolicies for the app.** ArgoCD ships its own, but `web`/`api` will
   accept traffic from anything in the cluster.
 - **No pod disruption budgets or priority classes.** Draining a node takes the

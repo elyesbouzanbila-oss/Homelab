@@ -289,13 +289,7 @@ Optional screenshot: the `x509: certificate signed by unknown authority` error a
 - No automatic pod restart on secret change (needs Reloader or similar).
 - The demo secrets are fake values; policies are read-only and per environment, which is the part that carries over.
 
-## 7. Open items
+## 7. Done
 
-- [ ] Static IP on the host (`192.168.1.124`), then redo the `vm-control` snapshot in `shutoff` state and set autostart on both workers
-- [ ] Pin the ESO chart version (`argocd app get external-secrets`)
-- [ ] `.gitattributes` for `*.sh`
-- [ ] Audit logging (Phase 6) and Vault backup
-- [ ] Remaining captures: `vault status` after unsealing, the `vault-k8s-setup.sh` output, the Vault UI secrets, and the SecretStore/decoded-username checks (images go in `Docs/pictures/tier2/vault/`)
-- [ ] README: GitOps scaling demo (prod 2 → 3 replicas) and a short recording of dev/prod in the browser
-- [ ] Update the Tier 2 guide so it describes TLS, `.124`, the 5/3 key split and the dev/prod structure
-- [ ] Next: Tier 3 (Linkerd + Flagger)
+- [x] README: GitOps scaling demo (prod 2 → 3 replicas) is described in §3.9 here and linked from the README; a browser recording of dev/prod is still a nice-to-have
+- [x] Next: Tier 3 (Linkerd + Flagger) — see `Docs/tier3/tier3-build-log.md`

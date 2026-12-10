@@ -26,6 +26,7 @@ Rules that apply to every script here:
 | `create-vm-gpu.sh` | 4 | host | Creates `vm-gpu` with the GTX 1660 passed through (3072 MiB, 3 vCPU, 40 GB, `.104`) |
 | `gpu-node-setup.sh` | 4 | inside `vm-gpu` | Installs `nvidia-container-toolkit` and joins the node to k3s |
 | `verify-tier4.sh` | 4 | workstation | Read-only: node GPU capacity, device plugin, the `ai` pods and their placement, models, Ingress, `ai.local` |
+| `vault-ai-setup.sh` | 4 | workstation | Phase 10: Vault policy and role `ai-webui` for the `ai` namespace (reads only `secret/data/ai/webui`). The secret value itself is set by hand on the host and never printed |
 
 ## Order
 
@@ -41,6 +42,8 @@ workstation:  bootstrap-tier3.sh                 (Tier 3)
 host:         create-vm-gpu.sh                   (Tier 4)
 vm-gpu:       gpu-node-setup.sh
 workstation:  verify-tier4.sh
+              vault-ai-setup.sh                  (Phase 10; the secret value is set
+                                                  by hand on the host first)
 ```
 
 ArgoCD owns everything under `argocd/` and the manifests in `stacks/` and
@@ -54,7 +57,8 @@ Open WebUI — those arrive from Git.
 |---|---|---|
 | `VM_CONFIG_DIR` | `$HOME/vm-config` | `create-vms.sh`, `create-vm-gpu.sh` |
 | `IMAGE_DIR` | `/var/lib/libvirt/images` | both VM scripts |
-| `VAULT_ADDR` | `https://192.168.1.124:8200` | `vault-unseal.sh` |
+| `VAULT_ADDR` | `https://192.168.1.124:8200` | `vault-unseal.sh`, `vault-ai-setup.sh` |
+| `VAULT_CACERT` | `$HOME/vault-ca.crt` | `vault-ai-setup.sh` (copy of the public cert; the host's `/opt/vault/tls/tls.crt` is root-only) |
 | `SHARES` | `3` | `vault-unseal.sh` |
 | `NAMESPACES` | `development demo split` | `bootstrap-tier3.sh` |
 | `MEMORY` / `VCPUS` / `DISK_SIZE` | `3072` / `3` / `40G` | `create-vm-gpu.sh` |
