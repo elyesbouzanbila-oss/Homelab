@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ai
+  namespace: argocd
+  annotations:
+    # Child Application, same wave as podinfo: it only needs the cluster and
+    # Traefik, both of which predate Tier 4.
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/elyesbouzanbila-oss/Homelab.git
+    targetRevision: master
+    path: stacks/ai
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ai
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true]
+    retry:
+      # The first sync pulls a 1.8 GB image and a 1 GB model; both are slow.
+      limit: 5
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}

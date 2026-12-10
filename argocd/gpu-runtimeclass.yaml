@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gpu-runtimeclass
+  namespace: argocd
+  annotations:
+    # Everything that uses runtimeClassName: nvidia needs this to exist first,
+    # so it goes before the device plugin and the ai app (wave 1).
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/elyesbouzanbila-oss/Homelab.git
+    targetRevision: master
+    path: stacks/gpu
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry:
+      limit: 5
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}

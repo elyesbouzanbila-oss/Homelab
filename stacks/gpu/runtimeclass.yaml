@@ -1,0 +1,8 @@
+# RuntimeClass for GPU pods. The node's containerd (k3s) must have the NVIDIA
+# runtime configured; the device plugin, Ollama and the smoke-test pod select it
+# with runtimeClassName: nvidia.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: nvidia
+handler: nvidia

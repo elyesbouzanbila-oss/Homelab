@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nvidia-device-plugin
+  namespace: argocd
+  annotations:
+    # Needs the nvidia RuntimeClass (wave 0); the ai app (wave 1) then consumes
+    # the nvidia.com/gpu capacity this advertises.
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://nvidia.github.io/k8s-device-plugin
+    chart: nvidia-device-plugin
+    # Pinned to the current chart (0.20.2) instead of the guide's "*".
+    targetRevision: 0.20.2
+    helm:
+      values: |
+        runtimeClassName: nvidia
+        # The chart's default affinity waits for NFD labels that this cluster
+        # does not run; select the GPU node by its own label instead.
+        affinity: null
+        nodeSelector:
+          gpu: nvidia
+        tolerations:
+          - key: nvidia.com/gpu
+            operator: Exists
+            effect: NoSchedule
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: nvidia-device-plugin
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true]
+    retry:
+      limit: 5
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}
