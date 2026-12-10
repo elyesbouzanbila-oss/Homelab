@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: open-webui-data, namespace: ai}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: open-webui, namespace: ai, labels: {app: open-webui}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}          # one ReadWriteOnce volume, so no overlap
+  selector: {matchLabels: {app: open-webui}}
+  template:
+    metadata: {labels: {app: open-webui}}
+    spec:
+      # Keep the UI off vm-gpu: Ollama already asks for 2 GiB of its 2.8 GiB.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: gpu, operator: DoesNotExist}
+      containers:
+        - name: open-webui
+          # Pinned, and the slim build: about 197 MB instead of 1.6 GB on a slow link.
+          image: ghcr.io/open-webui/open-webui:v0.14.0-slim
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: OLLAMA_BASE_URL, value: "http://ollama:11434"}
+            # No WEBUI_SECRET_KEY on purpose: Open WebUI writes a generated key to
+            # /app/backend/data, which is on the persistent volume, so sessions
+            # survive a restart. Move it to Vault/ESO later to share it securely.
+          volumeMounts: [{name: data, mountPath: /app/backend/data}]
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {memory: 1Gi}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: open-webui-data}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: open-webui, namespace: ai}
+spec:
+  selector: {app: open-webui}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: open-webui
+  namespace: ai
+  annotations: {traefik.ingress.kubernetes.io/router.entrypoints: web}
+spec:
+  rules:
+    - host: ai.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: open-webui, port: {number: 80}}}
