@@ -399,7 +399,7 @@ sudo journalctl -u k3s-agent --no-pager | tail -50    # agent
 
 ## 5. Closed items
 
-Tier 1 is complete; the shortcuts below are recorded as production gaps in §7,
+Tier 1 is complete; the shortcuts below are recorded as production gaps in phase 7,
 not as unfinished build work.
 
 - [x] **Host IP discrepancy — reconciled.** This session reached `homelab-host` at
