@@ -29,9 +29,11 @@ spec:
           ports: [{name: http, containerPort: 8080}]
           env:
             - {name: OLLAMA_BASE_URL, value: "http://ollama:11434"}
-            # No WEBUI_SECRET_KEY on purpose: Open WebUI writes a generated key to
-            # /app/backend/data, which is on the persistent volume, so sessions
-            # survive a restart. Move it to Vault/ESO later to share it securely.
+            # Tier 4 Phase 10: the key comes from Vault (secret/ai/webui) through
+            # ESO. Open WebUI does not write a key to the PVC when this is set.
+            - name: WEBUI_SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: open-webui-secret, key: secret_key}
           volumeMounts: [{name: data, mountPath: /app/backend/data}]
           resources:
             requests: {cpu: 100m, memory: 512Mi}

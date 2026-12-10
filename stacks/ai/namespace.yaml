@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai
+  annotations:
+    # Tier 4 Phase 10: mesh the ai namespace. Injection happens at pod
+    # creation, so existing pods get the proxy on their next rollout.
+    linkerd.io/inject: enabled
