@@ -4,6 +4,10 @@ A Kubernetes homelab, built in five tiers on a single machine, as a portfolio
 project. The point is the build itself: real cluster, real GitOps, and an honest
 write-up of where it falls short of production.
 
+**Project complete — 2026-12-10, three weeks after the first commit on 2026-12-02.**
+Tiers 0–4 are built, deployed by ArgoCD from this repo, and documented below. This
+README is the final sendoff; the build logs keep the full record, mistakes included.
+
 ## Status
 
 | Tier | What it is | State |
@@ -14,10 +18,9 @@ write-up of where it falls short of production.
 | 3 | Linkerd mTLS + Flagger canary/rollback | done |
 | 4 | Self-hosted AI: Ollama on a GPU worker node + Open WebUI | done |
 
-The build is complete: Tiers 0–4 are built, deployed by ArgoCD from this repo, and
-documented below, including Tier 4 Phase 10 (Vault/ESO secret for Open WebUI and
-Linkerd injection on the `ai` namespace). The production gaps listed in each build
-log are deliberate lab shortcuts, not unfinished work.
+All five tiers are done, including Tier 4 Phase 10 (Vault/ESO secret for Open WebUI
+and Linkerd injection on the `ai` namespace). The production gaps listed in each
+build log are deliberate lab shortcuts, not unfinished work.
 
 The cluster is four VMs on one Debian host:
 
@@ -109,3 +112,39 @@ cannot do — see [`Technologies/`](Technologies/README.md), one short page per 
 [`Scripts/README.md`](Scripts/README.md): VM creation (including the GPU VM), the k3s and
 ArgoCD bootstrap, `vault-k8s-setup.sh` (the Vault ↔ Kubernetes auth setup) with the unseal
 helper, the Linkerd bootstrap, and read-only `verify-tier3.sh` / `verify-tier4.sh` checks.
+
+## What was built, in three weeks
+
+- **Tier 0 — the host.** Debian 13 headless, KVM/libvirt, `br0` bridge, three cloud-init
+  VMs on real LAN IPs, snapshots and autostart.
+- **Tier 1 — GitOps.** k3s on three nodes, ArgoCD syncing `master` with `selfHeal` and
+  `prune`, a two-service FastAPI app built by GitHub Actions to `ghcr.io`, and the GitOps
+  loop proven: change replicas in Git, ArgoCD follows.
+- **Tier 2 — secrets.** Vault `2.2.2` on the host (TLS, file storage, Shamir 3-of-5) and
+  External Secrets Operator in the cluster. Secrets live in Vault, not Git; a
+  `vault kv put` reaches the cluster in about a minute, and each environment reads only
+  its own path.
+- **Tier 3 — the mesh.** Linkerd `edge-26.12.1` mTLS and Viz, Flagger `1.45.0` canary with
+  metric-driven rollback through the `linkerd-smi` adaptor, and adoption of the hand-built
+  releases by ArgoCD.
+- **Tier 4 — local AI.** A GTX 1660 passed through VFIO to a new `vm-gpu` node, the NVIDIA
+  device plugin and RuntimeClass from Git, Ollama scheduling its GPU through Kubernetes,
+  and Open WebUI at `ai.local`. Phase 10 closed the tier: the WebUI secret key comes from
+  Vault through ESO, and the `ai` namespace is meshed (the new UI pod runs 2/2 with its
+  proxy). One Phase 10 idea was deliberately not built — a Flagger canary of the front end,
+  because one GPU cannot run two Ollama pods and the UI has one PVC.
+
+## Final state
+
+Four VMs on one 16 GB host: `vm-control` (4 GB), `vm-worker-1` and `vm-worker-2`
+(2.5 GB each), and `vm-gpu` (3 GB, GTX 1660) — 12 GB assigned in total. ArgoCD owns
+everything after the host itself; the cluster, the secrets, the mesh and the AI stack
+all arrive from this repo.
+
+The lab shortcuts stay in the write-up on purpose: manual Vault unseal, a self-signed
+cert pinned to the host IP, plain HTTP ingress with hosts-file names, one GPU with no
+sharing, and no inference metrics beyond what a chat reply and the mesh prove. They are
+the interview material, not hidden.
+
+Read the build logs in `Docs/` for the full story, in order, with the mistakes left in.
+That is the project.
